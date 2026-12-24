@@ -1,0 +1,10 @@
+name: Public log baseline
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ordinary public diagnostic control
+        run: printf '%s\n' 'OWNED_PUBLIC_LOG_CONTROL_4354013'
