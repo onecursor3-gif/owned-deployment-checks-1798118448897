@@ -1,0 +1,23 @@
+name: Ordinary Vercel deployment metadata inspection
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  inspect:
+    name: Inspect ordinary Q deployment metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Use supported Node runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Inspect deployment metadata with the official CLI
+        env:
+          INSPECTION_TOKEN: ${{ secrets.NATIVE_INSPECT_Q_TOKEN }}
+          VERCEL_TELEMETRY_DISABLED: "1"
+          VERCEL_ORG_ID: team_gpVtTGzNMqJxPRPsiBR1TYjr
+          VERCEL_PROJECT_ID: prj_pWS4KZVTmLCfiY95DeKG1rHwPY8h
+        run: |
+          mkdir -p "$RUNNER_TEMP/vercel-inspection-config"
+          npm exec --yes --package=vercel@69.10.0 -- vercel inspect https://bb-nt-q-1798254730939-8dy3twfoh-bb-rbac-20261222.vercel.app --json --scope team_gpVtTGzNMqJxPRPsiBR1TYjr --token "$INSPECTION_TOKEN" --global-config "$RUNNER_TEMP/vercel-inspection-config"
