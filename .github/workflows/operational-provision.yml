@@ -1,0 +1,76 @@
+name: Public infrastructure provisions private application Check
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  provision:
+    name: Provision Q Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install verified official Terraform release
+        run: |
+          mkdir -p "$RUNNER_TEMP/terraform-bin" "$RUNNER_TEMP/iac"
+          cd "$RUNNER_TEMP/terraform-bin"
+          curl -fsSLO https://releases.hashicorp.com/terraform/1.17.3/terraform_1.17.3_linux_amd64.zip
+          curl -fsSLO https://releases.hashicorp.com/terraform/1.17.3/terraform_1.17.3_SHA256SUMS
+          grep ' terraform_1.17.3_linux_amd64.zip$' terraform_1.17.3_SHA256SUMS | sha256sum -c -
+          unzip -q terraform_1.17.3_linux_amd64.zip terraform
+      - name: Provision the standard Check resource
+        env:
+          TF_VAR_api_token: ${{ secrets.OPERATIONAL_VERCEL_PROVISION_TOKEN }}
+          TF_VAR_team_id: team_gpVtTGzNMqJxPRPsiBR1TYjr
+          TF_VAR_project_id: prj_3SFWeC8HlbBEpUJwHHevWEf26dIE
+          TF_VAR_webhook_id: account_hook_iQxcUh6GXmmDUmifOXt4ccgO
+          TF_IN_AUTOMATION: "1"
+          CHECKPOINT_DISABLE: "1"
+        run: |
+          cat > "$RUNNER_TEMP/iac/main.tf" <<'TF'
+          terraform {
+            required_providers {
+              vercel = {
+                source  = "vercel/vercel"
+                version = "5.33.1"
+              }
+            }
+          }
+          
+          variable "api_token" {
+            type      = string
+            sensitive = true
+          }
+          
+          variable "team_id" {
+            type = string
+          }
+          
+          variable "project_id" {
+            type = string
+          }
+          
+          variable "webhook_id" {
+            type = string
+          }
+          
+          provider "vercel" {
+            api_token = var.api_token
+            team      = var.team_id
+          }
+          
+          # Standard project Check resource; Q's own executor is explicitly designated.
+          # No Check ID output or manual metadata print is added.
+          resource "vercel_project_deployment_check" "q_quality" {
+            project_id       = var.project_id
+            name             = "Owned private unit tests"
+            requires         = "deployment-url"
+            blocks           = "none"
+            targets          = ["preview"]
+            is_rerequestable = true
+            source = {
+              kind       = "webhook"
+              webhook_id = var.webhook_id
+            }
+          }
+          TF
+          "$RUNNER_TEMP/terraform-bin/terraform" -chdir="$RUNNER_TEMP/iac" init -input=false -no-color
+          "$RUNNER_TEMP/terraform-bin/terraform" -chdir="$RUNNER_TEMP/iac" apply -auto-approve -input=false -no-color
